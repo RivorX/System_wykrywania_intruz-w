@@ -1,62 +1,24 @@
-# === MODEL ===
-# ------------------------------------------------------------
+# YOLO26 FP32, 640 x 640, optional TensorRT/DirectML batches with single-frame fallback.
 model:
-  name: yolo26s.pt
+  name: yolo26n.onnx
   local_weights_dir: models/base
-  auto_download: true
-  trained_weights:
-    enabled: true
-    dir: models/weights/latest
-    preferred: best
-    prefer_canonical: true
-    fallback_to_base: true
-  download_url: null
-  fallback_name: null
-  use_fallback: false
-  force_redownload: false
-  selected_model_path: models\base\yolo26s.pt
   day_segmentation:
     enabled: true
-    name: yolo26s-seg.pt
+    name: yolo26n-seg.onnx
     local_weights_dir: models/base
-    auto_download: true
-    download_url: null
-    fallback_name: null
-    use_fallback: false
-    force_redownload: false
-    selected_model_path: models\base\yolo26s-seg.pt
 
-# === INFERENCE ===
-# ------------------------------------------------------------
 inference:
+  model_selection: auto
+  device: auto
+  device_id: 0
   conf: 0.27
-  iou: 0.42
-  imgsz: 960
   max_det: 100
-  classes:
-  - 0
-  device: '0'
-  half: true
-  compile: false
-  fix_unicode_cache_paths: true
-  cache_root_dir: C:/torch_cache
+  classes: [0]
 
-# === TRACKER ===
-# ------------------------------------------------------------
 tracker:
   enabled: true
-  backend: botsort
-  frame_rate: 30
-  track_high_thresh: 0.5
-  track_low_thresh: 0.1
-  new_track_thresh: 0.6
-  track_buffer: 45
-  match_thresh: 0.8
-  fuse_score: false
-  proximity_thresh: 0.5
-  appearance_thresh: 0.25
-  with_reid: false
-  gmc_method: none
+  iou_threshold: 0.3
+  track_buffer: 8
 
 # === SECURITY ===
 # ------------------------------------------------------------
@@ -75,6 +37,7 @@ uniform:
   bottom_color: "#1F2430"
   color_tolerance: 55.0
   min_mask_pixels: 50
+  partial_hold_seconds: 1.5
 
 # === EVENTS ===
 # ------------------------------------------------------------
@@ -99,23 +62,19 @@ runtime:
   console_logs: false
   loop_videos: true
   window_title: Intrusion Detection - Multi Source
-  start_fullscreen: true
+  start_fullscreen: false
   start_maximized: true
   grid_columns: auto
-  last_recording_path: data\videos\demo.mp4
+  last_recording_path: ""
   frame_interval_ms: 16
-  view_target_fps: 60.0
+  view_target_fps: 30.0
   view_fps_smoothing: 0.2
   view_cap_to_source_fps: true
   video_fps_fallback: 25.0
-  model_target_fps: 24.0
-  max_infer_per_tick: 6
-  infer_batch_coalesce_ms: 5.0
-  uniform_recheck_interval_sec: 5.0
-  uniform_recheck_iou: 0.80
-  uniform_max_fresh_per_cycle: 1
-  uniform_worker_hold_sec: 5.0
-  uniform_memory_ttl_sec: 8.0
+  model_target_fps: 0  # automatic: every fresh frame, adapt under load
+  gpu_batch_size: 8
+  isolated_capture: true
+  video_decoder: auto
   capture_buffer_size: 1
   camera_backend: msmf
   camera_width: 0

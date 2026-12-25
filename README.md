@@ -1,244 +1,68 @@
-# System wykrywania intruzów
+# Intrusion Monitor
 
-Desktopowa aplikacja do monitoringu wielu kamer i plików wideo, oparta o modele YOLO. System wykrywa osoby, rozróżnia tryb dzienny i nocny, oznacza potencjalnych intruzów, zapisuje klipy zdarzeń oraz pozwala konfigurować źródła obrazu, maski ignorowanych obszarów i parametry modelu bez ręcznego grzebania w kodzie. Aplikacja wspomaga operatora ochrony: nie zastępuje decyzji człowieka, ale ogranicza ręczne przeglądanie obrazu i ułatwia szybkie wychwycenie zdarzeń wymagających uwagi.
+**Monitoring wielu kamer na Windows x64** z lokalnym wykrywaniem osób, analizą kolorów stroju i archiwum nagrań. Program działa z kamerami USB, strumieniami RTSP i HTTP(S) oraz plikami wideo. Analiza odbywa się na komputerze operatora.
 
-Projekt składa się z aplikacji inferencyjnej PyQt6 oraz skryptów do przygotowania danych i treningu modelu. Rozwiązanie działa lokalnie na stanowisku operatora i pozwala dobrać konfigurację do dostępnego sprzętu, od lżejszego modelu nano po większe warianty nastawione na dokładność.
+[Uruchomienie](#pierwsze-uruchomienie) · [Dobór wydajności](#jak-działa-tryb-auto) · [Instrukcja operatora](docs/obsluga.md) · [Budowanie EXE](docs/budowanie.md) · [Testy wydajności](docs/wydajnosc.md)
 
-![Podgląd wielu kamer z detekcją intruzów](docs/działanie-kamer-1.png)
+![Podgląd na żywo z obrysami czterech osób, w tym dwóch przy krawędziach kadru](docs/screenshots/preview.png)
 
-## Najważniejsze możliwości
+*Zrzut z aplikacji w trybie dziennym z włączoną analizą stroju. Klip powstał ze zdjęcia `bus.jpg` z pakietu Ultralytics. Procent obok identyfikatora oznacza pewność wykrycia osoby, a nie prawdopodobieństwo naruszenia.*
 
-- Obsługa wielu źródeł obrazu: kamery lokalne, pliki wideo i strumienie.
-- Skanowanie dostępnych kamer z aplikacji albo przez parametr `--scan-cameras`.
-- Detekcja osób modelem YOLO oraz śledzenie obiektów między klatkami.
-- Tryb dzień/noc z osobnymi regułami alarmu.
-- W trybie dziennym możliwość odróżniania pracownika od intruza na podstawie zaprogramowanego wzorca ubioru.
-- Tryb dzienny oparty o segmentację sylwetki: aplikacja wycina maskę osoby, pobiera z niej kolory ubioru i na tej podstawie rozpoznaje pracowników.
-- Tryb nocny oparty o standardową detekcję YOLO, gdzie wykryta osoba może od razu spełniać warunek alarmu.
-- Obsługa masek, czyli obszarów kadru ignorowanych przez AI.
-- Podgląd live w siatce kamer, zoom/pan obrazu oraz tryb pełnoekranowy dla pojedynczego źródła.
-- Wbudowany odtwarzacz nagrań z suwakiem czasu, pauzą, stopem, zoomem i przesuwaniem obrazu.
-- Archiwizacja wykryć do klipów wideo z pre-bufferem, czasem widoczności i cooldownem.
-- Automatyczne ograniczanie liczby zapisanych zdarzeń i czyszczenie najstarszych plików po przekroczeniu limitu.
-- Zakładka wykrytego ruchu z filtrowaniem zdarzeń, podglądem i otwieraniem zapisanych plików.
-- Panel ustawień do zmiany progów detekcji, modeli, FPS, zapisu zdarzeń i kolorów ubioru.
-- Zapisywanie i wczytywanie presetów ustawień z poziomu interfejsu.
-- Pobieranie nowych i starszych modeli YOLO bez znajomości kodu: użytkownik wybiera model w aplikacji, klika `Pobierz wybrany model` i może go od razu załadować.
-- Logi aplikacji z możliwością eksportu.
-- Skrypty do pobrania/przygotowania datasetu COCO `person` i treningu YOLO.
+## Pierwsze uruchomienie
 
-## Jak działa aplikacja
+1. Uruchom **`dist/IntrusionMonitor.exe`**. Gotowy plik zawiera środowisko wykonawcze oraz modele N i S. Jeśli masz tylko kod źródłowy, zacznij od [instrukcji budowania](docs/budowanie.md).
+2. W zakładce **Źródła** dodaj kamerę, strumień lub plik. Nadaj nazwę rozpoznawalną w archiwum. Opcją **Edytuj maskę** wyłącz z analizy np. chodnik za ogrodzeniem.
+3. W **Ustawieniach** wybierz **Automatycznie** dla doboru modelu i FPS. Sprawdź godziny trybu nocnego, folder nagrań oraz próg alarmu. Zapisz zmiany.
+4. W **Podglądzie** kliknij **Uruchom**. Sprawdź liczbę osób, częstotliwość analizy i opóźnienie. Po próbnym alarmie otwórz **Zdarzenia** i odtwórz zapisany klip.
 
-Aplikacja pracuje w osobnym oknie PyQt6. Podgląd kamer działa niezależnie od inferencji AI: UI może odświeżać obraz płynnie, a model analizuje najnowsze dostępne klatki zgodnie z limitem FPS. Dzięki temu stare klatki nie są kolejkowane, a opóźnienie podglądu pozostaje niskie.
+## Co potrafi aplikacja
 
-W trybie nocnym działa klasyczny model YOLO do detekcji osób: jeśli ktoś pojawi się w kadrze, system może potraktować go jako intruza według progów alarmu. W dzień aplikacja przełącza się na wariant segmentacyjny. Model wycina maskę sylwetki, a system pobiera z tej maski kolor górnej i dolnej części ubioru. Jeżeli ubiór pasuje do zaprogramowanego wzorca, osoba jest oznaczana jako `pracownik`; w przeciwnym razie jako `intruz`.
+| Widok | Praca operatora |
+|---|---|
+| **Podgląd** | Siatka kamer, lista alarmów i awarii z przejściem do obrazu, obrysy sylwetek, liczniki AI i odtwarzanie nagrań. |
+| **Źródła** | Wyszukiwanie po nazwie, typie i adresie, dodawanie i wyłączanie kamer, test pliku wideo, ponawianie połączenia i indywidualne maski. |
+| **Zdarzenia** | Filtry daty, godziny, kamery i trybu. Podgląd zapisu oraz otwieranie klipu w odtwarzaczu. |
+| **Ustawienia** | Profile, urządzenie AI, harmonogram dzień/noc, kolory stroju pobierane z obrazu i zasady zapisu. |
+| **Logi** | Wyszukiwanie komunikatów, diagnoza wyboru silnika i eksport dziennika. |
 
-Poniższy przykład pokazuje scenariusz po zmianie wzorca ubioru pracownika na czarną górę i niebieskawe spodnie. Najpierw w ustawieniach zapisano nowy wzorzec, a następnie kamera potwierdziła poprawną klasyfikację osoby jako `pracownik`.
+Wybierz licznik alarmów, aby sprawdzić, które kamery wymagają uwagi. [Widok czterech kamer](docs/screenshots/multicam.png) i [lista ze statystykami AI](docs/screenshots/camera-list.png) pokazują cztery lokalne klipy demonstracyjne przygotowane ze zdjęć `bus.jpg` i `zidane.jpg` z pakietu Ultralytics.
 
-![Ustawiony wzorzec ubioru: czarna góra i niebieskawe spodnie](docs/po-zmianie-wykladu-ustawienia.png)
+| Konfiguracja źródeł | Ustawienia aplikacji |
+|:---:|:---:|
+| [![Źródła kamer](docs/screenshots/sources.png)](docs/screenshots/sources.png) | [![Ustawienia](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
-![Poprawna klasyfikacja pracownika po zmianie wzorca ubioru](docs/po-zmianie-wykladu-kamera.png)
+### Od wykrycia do nagrania
 
-## Technologie i założenia
+Przy włączonej dziennej analizie stroju program wykorzystuje maskę osoby również do rysowania obrysu w siatce, powiększeniu i nagraniach z oznaczeniami. Jeśli maska jest niedostępna, np. w nocy, zobaczysz prostokąt. Szara ramka pokazuje ostatnie położenie po chwilowej utracie osoby i nie podtrzymuje alarmu.
 
-System został napisany w Pythonie. Modele YOLO są obsługiwane przez Ultralytics, a uruchamianie inferencji na CPU lub GPU odbywa się z użyciem PyTorch. OpenCV odpowiada za odczyt obrazu z kamer, plików wideo i strumieni oraz za zapis klipów zdarzeń. Interfejs desktopowy przygotowano w PyQt6, a konfigurację zapisano w plikach YAML, aby parametry aplikacji były czytelne i możliwe do zmiany bez modyfikowania kodu.
+W dzień program może analizować osobno górną i dolną część ubrania. W nocy liczy wykryte osoby. Progi alarmu i zapisu działają niezależnie. Domyślnie po 4 sekundach potwierdzonej widoczności program zachowuje klip. Nagranie kończy się po 5 sekundach nieobecności lub zatrzymaniu monitoringu.
 
-Najważniejsze założenia techniczne to praca na wielu źródłach obrazu, niskie opóźnienie podglądu, możliwość przełączania modeli YOLO, obsługa wzorca ubioru w trybie dziennym oraz archiwizacja zdarzeń z limitem liczby zapisanych materiałów.
+**Kolor stroju nie potwierdza uprawnień.** Światło, zasłonięcie sylwetki i balans bieli wpływają na wynik. Maska wyłącza obszar z analizy AI, ale pełny obraz może trafić do nagrania. [Jak pobrać próbkę stroju i sprawdzić alarmy](docs/obsluga.md#jak-dobrać-kolor-stroju).
 
-## Ekrany aplikacji
+![Archiwum zarejestrowanego zdarzenia z kamery Przystanek](docs/screenshots/events.png)
 
-### Podgląd kamer
+## Jak działa tryb Auto
 
-Zakładka podglądu pokazuje wszystkie aktywne źródła w siatce. Na obrazie widoczne są ramki detekcji, etykiety `pracownik`/`intruz`, liczba osób, liczba intruzów, tryb pracy oraz aktualne metryki FPS dla każdej kamery. `src` oznacza liczbę klatek dostarczaną przez dane źródło, `ai` pokazuje tempo inferencji modelu, a `view` to płynność podglądu po wygładzeniu wyników z AI i trackerów.
+- **Silnik AI.** Na zgodnej karcie NVIDIA aplikacja może użyć TensorRT. Przy przenoszeniu programu zachowaj folder `dist/accelerator` obok EXE, żeby korzystać z akceleracji FP32 dla jednej klatki oraz partii po 2 i 4. Bez tych plików nadal działa DirectML lub CPU. Dekodowanie obrazu ma osobny wybór.
+- **Odbiór klatek.** Program porównuje zmierzone tempo odbioru z częstotliwością źródła. Gdy dekodowanie GPU nie nadąża i procesor ma zapas, może etapami przenieść część plików wideo na CPU. Dla strumieni wybiera dekoder przy otwieraniu lub po utracie połączenia. Nie rozłącza działającej kamery w celu testu.
+- **Jakość analizy.** Domyślnym celem jest 10 analiz/s na kamerę. Po trwałym spadku program może wybrać lżejszy model. Na CPU i DirectML może też zmniejszyć obraz AI z 640 do 512 pikseli na bok, jeśli pomiar potwierdzi przyspieszenie. Może to zmniejszyć skuteczność dla odległych osób. Rozdzielczość nagrań i podglądu pozostaje bez zmian.
+- **Powrót do wyższej jakości.** Po 15 sekundach stabilnego zapasu wydajności aplikacja ponawia wybór. W trybie ręcznym zachowuje wskazany model.
 
-![Podgląd kamer](docs/działanie-kamer-2.png)
+## Próba z 32 źródłami
 
-Na kafelkach można powiększać obraz kółkiem myszy i przesuwać powiększony kadr przeciąganiem. Pojedyncze źródło można otworzyć w trybie pełnoekranowym, a wyjście z tego widoku działa przez `Esc`, `F11`, prawy klik albo przycisk zamknięcia.
+Na komputerze z Ryzen 5 7500F i RTX 5060 Ti aplikacja użyła YOLO26N-seg 640 × 640 z TensorRT w mieszanej precyzji FP16. Każde źródło niezależnie odczytywało ten sam lokalny plik H.264 720p25. Obie próby gotowego EXE trwały po 30 sekund po 4 sekundach rozgrzewki.
 
-### Nagrania
+| Tryb Auto | Analizy/s na kamerę | Średni podgląd | CPU w rdzeniach logicznych |
+|---|---:|---:|---:|
+| Podgląd | 15,87–16,63 | 23,18 kl./s | 3,09 |
+| Podgląd i zapis 32 klipów | 11,33–11,53 | 18,62 kl./s | 5,35 |
 
-W zakładce `Podgląd kamer` znajduje się też widok `Nagrania`. Pozwala wczytać plik wideo, odtwarzać go, pauzować, wracać do początku, przewijać suwakiem oraz korzystać z zoomu i przesuwania kadru. Dzięki temu aplikacja służy nie tylko do live monitoringu, ale też do szybkiego sprawdzania materiału z pliku.
+Przy nagrywaniu 12 sesji H.264 działało na NVENC, a 20 na CPU. Program zapisał 32 oddzielne klipy z oznaczeniami w 12 kl./s. Test sprawdził dekodowanie każdego z nich do końca. [Jak sprawdzić używany enkoder](docs/obsluga.md#kodowanie-nagrań).
 
-### Konfiguracja kamer
+We wszystkich 32 źródłach dekodowanie działało na GPU. Przy braku zgodnego planu TensorRT aplikacja korzysta z DirectML lub CPU w FP32. Test nie obejmował sieci ani fizycznych kamer. [Porównanie precyzji i polecenia testowe](docs/wydajnosc.md).
 
-W zakładce konfiguracji można dodawać źródła typu kamera, plik wideo albo stream, włączać i wyłączać kamery, ustawiać start od losowego momentu dla wideo oraz zapisywać konfigurację. Źródła są przechowywane poza głównym plikiem `inference.yaml`, w katalogu ustawień aplikacji.
+## Przed wdrożeniem
 
-![Konfiguracja kamer](docs/zakladka-konfiguracja-kamer.png)
+Przetestuj docelowy komputer i wszystkie kamery równocześnie przez pełną zmianę, w tym przejście dzień/noc. Sprawdź utratę i powrót sygnału, ponowne otwarcie programu, dostęp do folderu nagrań, zajętość dysku, opóźnienie alarmu i czytelność klipów. Na oznaczonych nagraniach policz pominięte osoby i fałszywe alarmy. Ogranicz dostęp do profilu oraz nagrań. Przed dystrybucją podpisz EXE i ponownie wylicz sumę kontrolną.
 
-### Maski ignorowanych obszarów
-
-Dla źródła można ustawić maskę obszaru, którego model nie powinien analizować. To przydatne, gdy fragment kadru stale powoduje fałszywe alarmy albo nie powinien brać udziału w detekcji.
-
-![Kamera z maską ignorowanego obszaru](docs/kamera-z-maska.png)
-
-### Wykryty ruch
-
-Zakładka `Wykryty ruch` prezentuje zapisane zdarzenia. Dostępne są filtry po okresie, trybie, kamerze, konkretnym dniu i godzinach. Po wybraniu wpisu aplikacja pokazuje podgląd zapisanego klipu lub obrazu.
-
-![Lista zapisanych zdarzeń](docs/zakladka-wykryty-ruch.png)
-
-### Ustawienia
-
-Panel ustawień pozwala zmienić reguły alarmu, archiwizację zdarzeń, profil detekcji YOLO, modele dzienne/nocne, urządzenie GPU/CPU, FP16, kompilację Torch oraz wzorzec ubioru dziennego. Wzorzec może być dopasowany do aktualnego stroju pracowników, na przykład do czarnej górnej części ubioru i niebieskawych spodni.
-
-![Ustawienia aplikacji](docs/zakladka-ustawienia.png)
-
-### Logi
-
-Zakładka logów pokazuje komunikaty runtime: ładowanie modeli, start/stop źródeł, zapis zdarzeń, zmiany ustawień i ostrzeżenia. Logi można wyczyścić albo wyeksportować do pliku.
-
-![Logi aplikacji](docs/zakladka-logi.png)
-
-## Modele i profile pracy
-
-Konfiguracja inferencji znajduje się w `config/inference.yaml`. Aplikacja obsługuje profile YOLO:
-
-- `low`: szybki profil dla słabszego sprzętu lub wielu kamer.
-- `medium`: balans między dokładnością i płynnością.
-- `high`: wyższa dokładność kosztem FPS.
-- `custom`: ręcznie dobrany model, rozdzielczość, progi i limity detekcji.
-
-Modele można zmieniać bez edycji plików i bez znajomości programowania. W zakładce `Ustawienia` znajduje się zaawansowany wybór modelu: aplikacja pokazuje katalog dostępnych wariantów, rozmiar pliku, źródło modelu i informację, czy model jest już pobrany. Można pobrać nowsze lub starsze modele YOLO jednym kliknięciem (`Pobierz wybrany model`), a potem od razu załadować je do pracy. Dzięki temu można szybko porównać lekki model nano, domyślny profil medium albo cięższy wariant nastawiony na dokładność.
-
-Ustawienia można zapisywać jako presety i później je wczytywać. To ułatwia szybkie przełączanie między konfiguracją demonstracyjną, oszczędną i dokładną bez ręcznego przepisywania wartości.
-
-Aktualna konfiguracja używa między innymi:
-
-- modelu nocnego `yolo26s.pt`,
-- modelu dziennego segmentacji `yolo26s-seg.pt`,
-- klasy `person`,
-- GPU `device: '0'`,
-- FP16,
-- BoT-SORT jako trackera,
-- automatycznego trybu dzień/noc w godzinach 22:00-06:00,
-- zapisu zdarzeń do `logs/app/events`.
-
-Domyślnym kompromisem dla aplikacji jest profil `medium`, oparty o model z rodziny `yolo26s`. Model `nano` był testowany jako lżejsza alternatywa dla standardowego modelu, żeby pokazać, jak mocno można ograniczyć użycie GPU przy zachowaniu działania systemu na wielu źródłach.
-
-![Włączony model nano w ustawieniach aplikacji](docs/nano-model-ustawienia.png)
-
-Na lżejszym modelu nano aplikacja nadal wykrywa osoby i obsługuje wiele kamer, ale robi to z mniejszym kosztem obliczeniowym niż ustawienia medium/high. Zrzut z kamer pokazuje wydajność i zachowanie systemu po przełączeniu na ten wariant.
-
-![Podgląd kamer na modelu nano](docs/nano-model-kamery.png)
-
-## Wydajność
-
-Wydajność zależy od modelu, rozdzielczości `imgsz`, liczby źródeł i GPU. Domyślny profil `medium` jest balansem między jakością i płynnością, natomiast `nano` służy jako wariant oszczędny: znacząco zmniejsza użycie GPU, kosztem mniejszego modelu i potencjalnie słabszej detekcji w trudniejszych kadrach. Zrzut `nano-model-cpuGpu-usage` pokazuje użycie CPU/GPU podczas pracy na modelu nano, czyli wyraźnie mniejsze obciążenie GPU niż przy większym modelu.
-
-![Pomiar użycia CPU/GPU podczas pracy na modelu nano](docs/nano-model-cpuGpu-usage.png)
-
-Przy wyższych ustawieniach detekcji rośnie obciążenie GPU/CPU, szczególnie przy większej rozdzielczości i wielu źródłach.
-
-![Użycie CPU/GPU przy wysokich ustawieniach](docs/użycie-cpuGpu-na-wysokich-ustawieniach-wykrywania.png)
-
-## Instalacja
-
-Projekt był przygotowany pod Windows i CUDA. Wymagania są w `requirements.txt`.
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Szybka weryfikacja CUDA:
-
-```bash
-python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
-```
-
-Jeżeli `torch.cuda.is_available()` zwraca `False`, środowisko używa CPU albo zainstalowana wersja PyTorch nie pasuje do sterownika/CUDA.
-
-## Uruchomienie aplikacji
-
-```bash
-python scripts/inference_app.py
-```
-
-Skanowanie dostępnych kamer:
-
-```bash
-python scripts/inference_app.py --scan-cameras
-```
-
-Po uruchomieniu aplikacja może automatycznie wystartować w pełnym ekranie, zależnie od ustawień:
-
-```yaml
-runtime:
-  auto_start_live: true
-  start_fullscreen: true
-  start_maximized: true
-```
-
-## Zapis zdarzeń
-
-Zdarzenie jest zapisywane, gdy osoba lub intruz jest widoczny dłużej niż ustawiony próg. System zapisuje klip wideo, może dodać ramki z opisem i używa pre-bufferu, aby klip zawierał moment sprzed właściwego alarmu.
-
-Najważniejsze opcje:
-
-```yaml
-events:
-  enabled: true
-  min_visible_seconds: 4.0
-  cooldown_seconds: 11.0
-  linger_seconds: 5.0
-  clip_fps: 30
-  prebuffer_seconds: 2.0
-  max_saved_events: 302
-  save_annotated_frame: true
-  output_dir: logs/app/events
-```
-
-Indeks zdarzeń jest zapisywany razem z plikami, dzięki czemu zakładka `Wykryty ruch` może je filtrować i odtwarzać.
-
-Po przekroczeniu `max_saved_events` aplikacja usuwa najstarsze wpisy i odpowiadające im pliki, więc katalog zdarzeń nie rośnie bez końca. Zdarzenia można też wyczyścić ręcznie z poziomu zakładki `Wykryty ruch`.
-
-## Trening modelu
-
-Repozytorium zawiera pipeline do przygotowania datasetu i treningu YOLO na klasie `person`.
-
-Konfiguracje:
-
-- `config/dataset.yaml`: pobieranie i przygotowanie podzbioru COCO.
-- `config/train.yaml`: model, hiperparametry, augmentacje, batch auto-search i eksport wag.
-- `scripts/prepare_dataset.py`: przygotowanie danych.
-- `scripts/training.py`: trening modelu.
-
-Uruchomienie treningu:
-
-```bash
-python scripts/training.py
-```
-
-Po treningu skrypt zapisuje wagi w logach runa oraz eksportuje najlepsze modele do `models/weights/`.
-
-## Struktura projektu
-
-```text
-config/
-  dataset.yaml        konfiguracja przygotowania datasetu
-  inference.yaml      konfiguracja aplikacji inferencyjnej
-  train.yaml          konfiguracja treningu
-docs/                 screeny aplikacji użyte w README
-logs/                 logi treningu i działania aplikacji
-models/               wagi bazowe i wytrenowane
-scripts/
-  inference_app.py    aplikacja desktopowa PyQt6
-  prepare_dataset.py  przygotowanie danych
-  training.py         trening YOLO
-  utils/              moduły pomocnicze
-```
-
-## Najważniejsze zależności
-
-- `ultralytics` - YOLO, tracking i modele detekcji/segmentacji.
-- `torch`, `torchvision`, `torchaudio` - backend deep learning.
-- `opencv-python` - odczyt kamer, strumieni i wideo.
-- `PyQt6` - interfejs desktopowy.
-- `lap` - zależność używana przez trackery.
-- `numpy`, `pandas`, `matplotlib`, `pyyaml`, `tqdm` - narzędzia pomocnicze.
-
-## Licencja
-
-Projekt jest udostępniony na warunkach licencji z pliku `LICENSE`.
+Kod projektu ma [licencję MIT](LICENSE). Osobnej weryfikacji przed dystrybucją wymagają prawa do wag i składników dołączonych do programu, w tym [warunki Ultralytics dla modeli YOLO](https://www.ultralytics.com/license) i [licencja PyQt6](https://pypi.org/project/PyQt6/). Eksport do ONNX nie zmienia pochodzenia wag.

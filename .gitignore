@@ -56,3 +56,12 @@ data
 *.synctex.gz
 *.synctex(busy)
 *.lol
+
+# Windows builds
+.venv-*/
+build/
+dist/
+*.onnx
+.ruff_cache/
+/Ultralytics/
+/scripts/monitor/uniform_kernel.dll
